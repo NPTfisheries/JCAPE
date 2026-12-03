@@ -61,6 +61,7 @@ table(juv_release$origin)
 table(juv_release$group)
 
 juv_release_summary <- juv_release %>%
+  filter(lifestage == "smolt") %>%
   group_by(year) %>%
   summarise(abundance = sum(abundance))
 
@@ -71,7 +72,7 @@ juv_release_plot <- ggplot(juv_release_summary, aes(x = year, y = abundance)) +
   scale_x_continuous(expand = c(0, 0), limits = c(1997, 2025), breaks = seq(1998, 2024, 2),
                      guide = guide_axis(minor.ticks = TRUE)) +
   ylab("Juvenile releases") + 
-  xlab("Year")
+  xlab("Brood collection year")
 
 head(broodstock)
 colnames(broodstock) <- c("year", "hat_brood", "nat_brood", "total_brood")
@@ -85,9 +86,9 @@ broodstock_plot <- ggplot(broodstock, aes(x = year, y = total_brood)) +
   scale_x_continuous(expand = c(0, 0), limits = c(1997, 2025), breaks = seq(1998, 2024, 2),
                      guide = guide_axis(minor.ticks = TRUE)) 
 
-# ggarrange(broodstock_plot + ggtitle("A") + rremove("xlab"), juv_release_plot + ggtitle("B"), 
-#          align = "hv", ncol = 1)  %>%
-  ggexport(filename = "figures/fig_2_broodstock_releases.jpeg", res = 300, height = 3000, width = 4000)
+  # ggarrange(broodstock_plot + ggtitle("A") + rremove("xlab"), juv_release_plot + ggtitle("B"), 
+  #          align = "hv", ncol = 1)  %>%
+  #  ggexport(filename = "figures/fig_2_broodstock_releases.jpeg", res = 300, height = 3000, width = 4000)
 ```
 
 
@@ -102,7 +103,7 @@ rtn_rate_plot <- ggplot(rtn_rate, aes(x = broodyear, y = progeny_parent, group =
   geom_line(aes(color = origin), linewidth = 1) +
   geom_point(aes(fill = origin), size = 5, shape = 21, position = position_dodge(width = 0.1)) + 
   plot_theme + 
-  ylab("Parent to progeny ratio") + 
+  ylab("Adult to adult return rate") + 
   xlab("Brood year") + 
   scale_y_continuous(limits = c(0, 16), expand = c(0, 0)) + 
   scale_x_continuous(expand = c(0, 0), limits = c(1997, 2016), breaks = seq(1998, 2024, 2),
@@ -138,7 +139,8 @@ nosa <- nosa %>%
          time = if_else(year <= 2000, "pre", 
                         if_else(year >= 2006, "post", "interim"))) %>%
   group_by(population) %>%
-  mutate(nosa_scaled = scale(nosaij))
+  mutate(nosa_scaled = scale(nosaij)) %>%
+  mutate(nosa_log = log(nosaij))
 
 
 #plot nosaij for Johnson Creek
@@ -148,19 +150,22 @@ jc_plot <- nosa %>%
   mutate(time = fct_relevel(time, "post", after = 2), 
          time = fct_relevel(time, "interim", after = 1)) %>%
   ggplot(aes(x = year, y = nosaij)) + 
+  geom_hline(yintercept = 50, linetype = "dashed", color = "grey40", linewidth = 0.75) +
   geom_errorbar(aes(ymin = lcl, ymax = ucl, color = time), width = 0.1, linewidth = 0.75) + 
-  geom_line(linewidth = 0.75) +
+  geom_line(linewidth = 0.5) +
   geom_point(size = 5, shape = 21, aes(fill = time)) + 
   plot_theme + 
   scale_x_continuous(limits = c(1986, 2020), breaks = seq(1985, 2020, 5), 
                      minor_breaks = seq(1985, 2020, 1),
                      expand = c(0, 0),
                      guide = guide_axis(minor.ticks = TRUE)) + 
-  scale_y_continuous(limits = c(0, 1200)) + 
+  scale_y_continuous(limits = c(0, 1200), expand = c(0, 0)) + 
   xlab("Year") + 
   ylab("NOSAij") + 
   scale_fill_viridis_d(name = "Period", labels = c("Pre supplementation", "Early supplementation", "Post supplementation")) + 
-  scale_color_viridis_d(name = "Period", labels = c("Pre supplementation", "Early supplementation", "Post supplementation"))
+  scale_color_viridis_d(name = "Period", labels = c("Pre supplementation", "Early supplementation", "Post supplementation")) + 
+  theme(legend.position = "inside", 
+        legend.position.inside = c(0.15, 0.85))
 
 #ggexport(jc_plot, filename = "figures/fig_4_johnsc_nosa.jpeg", res = 300, width = 3500, height = 2000)
 
@@ -180,6 +185,23 @@ nosa_raw_plot <- ggplot(nosa, aes(x = year, y = nosaij)) +
   ylab("NOSAij")
 
 #ggexport(nosa_raw_plot, filename = "figures/fig_5a_nosa_raw.jpeg", res = 300, width = 4000, height = 2500)
+
+nosa_raw_plot_2 <- ggplot(nosa, aes(x = year, y = nosaij, group = waterbody)) + 
+  geom_point(aes(color = treatment), size = 4, alpha = 0.3) + 
+  stat_summary(fun = median, geom = "line", aes(group = treatment, color = treatment), linewidth = 1.2) +
+  plot_theme +
+  scale_x_continuous(limits = c(1986, 2025), breaks = seq(1985, 2025, 5), 
+                     minor_breaks = seq(1985, 2025, 1),
+                     expand = c(0, 0),
+                     guide = guide_axis(minor.ticks = TRUE)) +
+  scale_y_continuous(limits = c(0, 1500), expand = c(0, 0)) + 
+  scale_color_manual(values = c("#5ec962", "#3b528b"), name = "Treatment", labels = c("Control", "Johnson Creek")) + 
+  ylab("NOSAij") + 
+  xlab("Year") + 
+  geom_vline(xintercept = 2000, linetype = "dashed", color = "grey30", linewidth = 1) + 
+  geom_vline(xintercept = 2006, linetype = "dashed", color = "grey30", linewidth = 1)
+
+ggexport(nosa_raw_plot_2, filename = "figures/fig_5a_nosa_raw_2.jpeg", res = 300, width = 4000, height = 2500)
 
 #plot scaled NOSA for all streams
 nosa_scaled_plot <- ggplot(nosa, aes(x = year, y = nosa_scaled, group = waterbody)) + 
@@ -219,6 +241,23 @@ nosa_scaled_plot_2 <- ggplot(nosa, aes(x = year, y = nosa_scaled, group = waterb
   geom_vline(xintercept = 2006, linetype = "dashed", color = "grey30", linewidth = 1)
 
 #ggexport(nosa_scaled_plot_2, filename = "figures/fig_5b_v2_nosa_scaled.jpeg", res = 300, width = 4000, height = 2500)
+
+nosa_log_plot <- ggplot(nosa, aes(x = year, y = nosa_log, group = waterbody)) + 
+  geom_point(aes(color = treatment), size = 4, alpha = 0.3) + 
+  stat_summary(fun = median, geom = "line", aes(group = treatment, color = treatment), linewidth = 1.2) +
+  plot_theme +
+  scale_x_continuous(limits = c(1986, 2025), breaks = seq(1985, 2025, 5), 
+                     minor_breaks = seq(1985, 2025, 1),
+                     expand = c(0, 0),
+                     guide = guide_axis(minor.ticks = TRUE)) +
+  #scale_y_continuous(limits = c(-2, 3), expand = c(0, 0)) + 
+  scale_color_manual(values = c("#5ec962", "#3b528b"), name = "Treatment", labels = c("Control", "Johnson Creek")) + 
+  ylab("log(NOSAij)") + 
+  xlab("Year") + 
+  geom_vline(xintercept = 2000, linetype = "dashed", color = "grey30", linewidth = 1) + 
+  geom_vline(xintercept = 2006, linetype = "dashed", color = "grey30", linewidth = 1)
+
+#ggexport(nosa_log_plot, filename = "figures/fig_5b_v3_nosa_log.jpeg", res = 300, width = 4000, height = 2500)
 ```
 
 
@@ -231,9 +270,12 @@ hist(nosa$nosa_scaled)
 #analyze log-transformed nosaij
 
 baci_dat <- nosa %>%
-  filter(time != "interim") %>%
+  #filter(time != "interim") %>%
   filter(year >= 1987 & year <= 2018) %>% #filter to years with data for JC
-  mutate(log_nosa = log(nosaij+1))
+  mutate(log_nosa = log(nosaij+1)) %>%
+  mutate(time = as.factor(time)) %>%
+  mutate(time = fct_relevel(time, "pre")) %>%
+  mutate(treatment = as.factor(treatment))
 
 lmm.1 <- lmer(log_nosa ~ treatment * time + (1|waterbody), data = baci_dat)
 summary(lmm.1)
@@ -248,9 +290,9 @@ baci_summary <- baci_dat %>%
 
 #mean by group and time period
 #add confidence intervals
-baci_summary %>%
+baci_mean <- baci_summary %>%
   mutate(time = as.factor(time)) %>%
-  mutate(time = fct_relevel(time, "post", after = 1)) %>%
+  mutate(time = fct_relevel(time, "pre")) %>%
   ggplot(aes(x = time, y = mean)) + 
   geom_errorbar(aes(ymin = mean-se, ymax = mean+se, color = treatment), linewidth = 1, width = 0.1, position = position_dodge(width = 0.2)) + 
   geom_point(aes(fill = treatment), shape = 21, size = 5, position = position_dodge(width = 0.2)) + 
@@ -259,9 +301,10 @@ baci_summary %>%
   scale_fill_manual(values = c("#5ec962", "#3b528b"), name = "Treatment", labels = c("Control", "Johnson Creek")) + 
   ylab("Mean NOSAij") + 
   xlab("Time") + 
-  scale_x_discrete(labels = c("Pre", "Post")) + 
-  scale_y_continuous(limits = c(0, 600), expand = c(0, 0))
+  scale_x_discrete(labels = c("Pre", "Interim",  "Post")) + 
+  scale_y_continuous(limits = c(0, 800), expand = c(0, 0))
 
+#ggexport(baci_mean, filename = "figures/fig_6_means.jpeg", res = 300, width = 2500, height = 2000)
 
 #plot predicted model output
 lmm_predict <- predict(lmm.2, newdata = baci_summary[, 1:2], re.form = NA, se.fit = T)
@@ -273,15 +316,15 @@ baci_summary <- baci_summary %>%
 
 baci_summary %>%
   mutate(time = as.factor(time)) %>%
-  mutate(time = fct_relevel(time, "post", after = 1)) %>%
-  ggplot(aes(x = time, y = exp(fit))) + 
-  geom_errorbar(aes(ymin = exp(fit - 1.96*se.fit), ymax = exp(fit + 1.96*se.fit), color = treatment), linewidth = 1, width = 0.1, position = position_dodge(width = 0.2)) + 
+  mutate(time = fct_relevel(time, "pre")) %>%
+  ggplot(aes(x = time, y = (fit))) + 
+  geom_errorbar(aes(ymin = (fit - 1.96*se.fit), ymax = (fit + 1.96*se.fit), color = treatment), linewidth = 1, width = 0.1, position = position_dodge(width = 0.2)) + 
   geom_point(aes(fill = treatment), shape = 21, size = 5, position = position_dodge(width = 0.2)) + 
   plot_theme + 
   scale_color_manual(values = c("#5ec962", "#3b528b"), name = "Treatment", labels = c("Control", "Johnson Creek")) + 
   scale_fill_manual(values = c("#5ec962", "#3b528b"), name = "Treatment", labels = c("Control", "Johnson Creek")) + 
   ylab("Predicted NOSAij") + 
   xlab("Time") + 
-  scale_x_discrete(labels = c("Pre", "Post"))
+  scale_x_discrete(labels = c("Pre", "Interim", "Post"))
 ```
 
