@@ -6,6 +6,7 @@ library(ggspatial)
 library(nhdplusTools)
 library(tigris)
 library(cowplot)
+library(PITcleanr)
 
 map_theme <- theme(panel.background = element_rect(fill = "white", color = "white"), 
                     panel.grid.major = element_blank(), 
@@ -88,10 +89,6 @@ middle_snakeflow <- readRDS("spatial_data/middle_snake_river_flowline_NDS.RDS")
 
 snakeflow <- readRDS("spatial_data/snake_river_flowline_NHD.RDS")
 
-ggplot(snakeflow_filt) + 
-  geom_sf() + 
-  geom_sf(data = spsm_pop, alpha = 0.5)
-
 snakeflow_filt <- snakeflow %>%
   filter(streamorde > 2)
 
@@ -124,18 +121,40 @@ river_labels <- study_streams  %>%
 
 sf::st_geometry(river_labels) <- "label_point"
 
+#coords for JC screw trap
+johtrp <- queryMRRMeta() %>% 
+  filter(siteCode == "JOHTRP") %>%
+  select(siteCode, name, latitude, longitude) %>%
+  st_as_sf(
+    coords = c("longitude", "latitude"),
+    crs = 4326,
+    remove = TRUE
+  )  
+
+jc_weir <- as.data.frame(matrix(c("Johnson Creek Weir", 44.90, -115.49), nrow =1))
+colnames(jc_weir) <- c("site", "latitude", "longitude")
+jc_weir <- jc_weir %>%
+  st_as_sf(coords = c("longitude", "latitude"), 
+           crs = 4326, remove = T)
+
+
 main_map <- snakeflow_filt %>%
   filter(streamorde > 2) %>%
   ggplot() + 
-  geom_sf(aes(linewidth = streamorde), color = "#6B98D0") + #complete flowlines
-  #geom_sf(data = spsm_flowline, aes(linewidth = streamorde), color = "#6B98D0") + 
-  #geom_sf(data = middle_snakeflow_filt, aes(linewidth = streamorde), color = "#6B98D0", alpha = 0.25) +
+  #geom_sf(aes(linewidth = streamorde), color = "#6B98D0") + #flowlines for lower snake
+  geom_sf(aes(linewidth = streamorde), color = "grey") + #flowlines for lower snake
+  #geom_sf(data = spsm_pop, alpha = 0.25) + 
+  geom_sf(data = middle_snakeflow_filt %>% filter(streamorde == 8), color = "grey", linewidth = 1.1) + #add snake river upstream
   geom_sf(data = study_streams, aes(color = treatment), linewidth = 1.5) + #focal streams
-  geom_sf(data = lower_snake, fill = NA, color = "grey50", linewidth = 0.75) + #watershed boundary
+  geom_sf(data = lower_snake, fill = NA, color = "black", linewidth = 0.5) + #watershed boundary
+  #geom_sf(data = johtrp, fill = "grey", color = "black", size = 3, shape = 21) +
+  geom_sf(data = jc_weir, fill = "#fde725", color = "black", size = 3, shape = 21) + #point for weir
+  #geom_sf_label(data = johtrp, aes(label = name), size = 2.5) +
+  geom_sf_label(data = jc_weir, aes(label = site), size = 2.5) +
   #geom_sf(data = spsm_pop, fill = NA, color = "grey") + 
   coord_sf(xlim = c(-118, -114.4), ylim = c(44.25, 46)) + 
   scale_linewidth(range = c(0.5, 1.1)) + 
-  scale_color_manual(values = c("#1b9e77", "#d95f02"), name = "Treatment", labels = c("Control", "Treatment")) + 
+  scale_color_manual(values = c("#5ec962", "#3b528b"), name = "Treatment", labels = c("Control", "Treatment")) + 
   map_theme + 
   guides(linewidth = "none") +
   theme(legend.position = "inside",
@@ -183,9 +202,19 @@ inset_map <- ggplot() +
   theme_void() +
   theme(panel.background = element_rect(fill = "white", color = "black", linewidth = 0.6))
 
+inset_map <- ggplot() +
+  geom_sf(data = focal_states, fill = "grey90", color = "black", linewidth = 0.3) +
+  #geom_sf(data = subset(snakeflow, streamorde > 5), fill = NA, color = "black", linewidth = 0.4) +
+  #geom_sf(data = upper_snakeflow_filt, fill = NA, color = "black", linewidth = 0.4) + 
+  #geom_sf(data = subset(middle_snakeflow, streamorde > 5), fill = NA, color = "black", linewidth = 0.4) + 
+  geom_sf(data = lower_snake, fill = "darkgrey", color = "black", linewidth = 0.25) +
+  geom_sf(data = main_box_sf, fill = NA, color = "red3", linewidth = 0.8) +
+  theme_void() +
+  theme(panel.background = element_rect(fill = "white", color = "black", linewidth = 0.6))
+
 full_map <- ggdraw() +
   draw_plot(main_map) +
-  draw_plot(inset_map, x = 0.35, y = 0.093, width = 0.23, height = 0.23)
+  draw_plot(inset_map, x = 0.37, y = 0.093, width = 0.23, height = 0.23)
 
 #ggexport(full_map, filename = "figures/jc_map.svg", res = 300, width = 3000, height = 2500)
-ggsave("figures/jc_map.svg", full_map, device = "svg", width = 9, height = 6)
+ggsave("figures/jc_map_v2.svg", full_map, device = "svg", width = 9, height = 6)
